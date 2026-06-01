@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Family, FamilyMember, EventWithAttendees } from '@/lib/types'
 import { CalendarView } from './calendar-view'
@@ -13,16 +13,18 @@ interface DashboardContentProps {
   family: Family
   currentMember: FamilyMember
   familyMembers: FamilyMember[]
+  initialEvents: EventWithAttendees[]
 }
 
-export function DashboardContent({ family, currentMember, familyMembers }: DashboardContentProps) {
-  const [events, setEvents] = useState<EventWithAttendees[]>([])
+export function DashboardContent({ family, currentMember, familyMembers, initialEvents }: DashboardContentProps) {
+  const [events, setEvents] = useState<EventWithAttendees[]>(initialEvents)
   const [selectedDate, setSelectedDate] = useState(new Date())
   const [currentMonth, setCurrentMonth] = useState(new Date())
-  const [isLoading, setIsLoading] = useState(true)
+  const [isLoading, setIsLoading] = useState(false)
   const [selectedEvent, setSelectedEvent] = useState<EventWithAttendees | null>(null)
   const [isEventModalOpen, setIsEventModalOpen] = useState(false)
   const [filterMemberId, setFilterMemberId] = useState<string | null>(null)
+  const didUseInitialEvents = useRef(false)
 
   const supabase = createClient()
 
@@ -58,6 +60,11 @@ export function DashboardContent({ family, currentMember, familyMembers }: Dashb
   }, [supabase, family.id, currentMonth])
 
   useEffect(() => {
+    if (!didUseInitialEvents.current) {
+      didUseInitialEvents.current = true
+      return
+    }
+
     fetchEvents()
   }, [fetchEvents])
 
