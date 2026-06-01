@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { DashboardContent } from '@/components/dashboard/dashboard-content'
+import { endOfMonth, endOfWeek, startOfMonth, startOfWeek } from 'date-fns'
 
 export default async function DashboardPage() {
   const supabase = await createClient()
@@ -30,11 +31,31 @@ export default async function DashboardPage() {
     .eq('family_id', membership.family_id)
     .order('name')
 
+  const currentMonth = new Date()
+  const monthStart = startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 1 })
+  const monthEnd = endOfWeek(endOfMonth(currentMonth), { weekStartsOn: 1 })
+
+  const { data: events } = await supabase
+    .from('events')
+    .select(`
+      *,
+      event_attendees (
+        *,
+        family_member:family_members (*)
+      ),
+      creator:family_members!events_created_by_fkey (*)
+    `)
+    .eq('family_id', membership.family_id)
+    .gte('start_time', monthStart.toISOString())
+    .lte('start_time', monthEnd.toISOString())
+    .order('start_time')
+
   return (
     <DashboardContent
       family={membership.families}
       currentMember={membership}
       familyMembers={familyMembers || []}
+      initialEvents={events || []}
     />
   )
 }
