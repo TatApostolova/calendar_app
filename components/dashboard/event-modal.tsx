@@ -17,7 +17,7 @@ import { Switch } from '@/components/ui/switch'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Trash2, Check, X, MessageSquare } from 'lucide-react'
-import { addDays, format, parseISO, set } from 'date-fns'
+import { addDays, addMinutes, differenceInCalendarDays, differenceInMinutes, format, parseISO, set } from 'date-fns'
 import { cn } from '@/lib/utils'
 import { ActivityBadge, ChickenMascot, FeedSpecks } from './chicken-visuals'
 
@@ -48,6 +48,8 @@ export function EventModal({
   const [startDate, setStartDate] = useState('')
   const [startTime, setStartTime] = useState('09:00')
   const [endTime, setEndTime] = useState('10:00')
+  const [duration, setDuration] = useState(60)
+  const [endDayOffset, setEndDayOffset] = useState(0)
   const [allDay, setAllDay] = useState(false)
   const [attendeeIds, setAttendeeIds] = useState<string[]>([])
   const [isLoading, setIsLoading] = useState(false)
@@ -63,9 +65,13 @@ export function EventModal({
       setTitle(event.title)
       setDescription(event.description || '')
       setLocation(event.location || '')
-      setStartDate(format(parseISO(event.start_time), 'yyyy-MM-dd'))
-      setStartTime(format(parseISO(event.start_time), 'HH:mm'))
-      setEndTime(format(parseISO(event.end_time), 'HH:mm'))
+      const start = parseISO(event.start_time)
+      const end = parseISO(event.end_time)
+      setStartDate(format(start, 'yyyy-MM-dd'))
+      setStartTime(format(start, 'HH:mm'))
+      setEndTime(format(end, 'HH:mm'))
+      setDuration(differenceInMinutes(end, start))
+      setEndDayOffset(differenceInCalendarDays(end, start))
       setAllDay(event.all_day)
       setAttendeeIds(event.event_attendees.map((a) => a.member_id))
       const myAtt = event.event_attendees.find((a) => a.member_id === currentMember.id)
@@ -78,6 +84,8 @@ export function EventModal({
       setStartDate(format(selectedDate, 'yyyy-MM-dd'))
       setStartTime('09:00')
       setEndTime('10:00')
+      setDuration(60)
+      setEndDayOffset(0)
       setAllDay(false)
       setAttendeeIds([currentMember.id])
       setLocalNote('')
@@ -86,15 +94,27 @@ export function EventModal({
     setActiveTab('details')
   }, [event, selectedDate, currentMember.id])
 
-  const endsNextDay = !allDay && !!endTime && endTime < startTime
+  const timeDate = startDate || format(selectedDate, 'yyyy-MM-dd')
 
   const handleStartTimeChange = (value: string) => {
     setStartTime(value)
-    if (isEditing || !value) return
+    if (!value) return
 
-    const [hour, minutes] = value.split(':')
-    const nextHour = (Number(hour) + 1) % 24
-    setEndTime(`${String(nextHour).padStart(2, '0')}:${minutes}`)
+    const start = parseISO(`${timeDate}T${value}`)
+    const end = addMinutes(start, isEditing ? duration : 60)
+    setEndTime(format(end, 'HH:mm'))
+    setEndDayOffset(differenceInCalendarDays(end, start))
+  }
+
+  const handleEndTimeChange = (value: string) => {
+    setEndTime(value)
+    if (!value || !startTime) return
+
+    const start = parseISO(`${timeDate}T${startTime}`)
+    const offset = value < startTime ? 1 : 0
+    const end = addDays(parseISO(`${timeDate}T${value}`), offset)
+    setEndDayOffset(offset)
+    setDuration(differenceInMinutes(end, start))
   }
 
   const handleSave = async () => {
@@ -110,7 +130,7 @@ export function EventModal({
       hours: allDay ? 0 : startHour,
       minutes: allDay ? 0 : startMinute,
     })
-    const endDateTime = set(endsNextDay ? addDays(baseDate, 1) : baseDate, {
+    const endDateTime = set(addDays(baseDate, allDay ? 0 : endDayOffset), {
       hours: allDay ? 23 : endHour,
       minutes: allDay ? 59 : endMinute,
     })
@@ -333,13 +353,14 @@ export function EventModal({
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="end-time" className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted-foreground">
-                    End time{endsNextDay && ' (next day)'}
+                    End time{endDayOffset === 1 && ' (next day)'}
+                    {endDayOffset > 1 && ` (+${endDayOffset} days)`}
                   </Label>
                   <Input
                     id="end-time"
                     type="time"
                     value={endTime}
-                    onChange={(e) => setEndTime(e.target.value)}
+                    onChange={(e) => handleEndTimeChange(e.target.value)}
                     className="rounded-2xl border-2 bg-card font-bold"
                   />
                 </div>
