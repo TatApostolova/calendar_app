@@ -95,6 +95,8 @@ export function EventModal({
   }, [event, selectedDate, currentMember.id])
 
   const timeDate = startDate || format(selectedDate, 'yyyy-MM-dd')
+  const invalidRange = !allDay && endDayOffset === 0 && !!startTime && !!endTime && endTime <= startTime
+  const canSave = title.trim() && startDate && (allDay || (startTime && endTime && !invalidRange))
 
   const handleStartTimeChange = (value: string) => {
     setStartTime(value)
@@ -102,23 +104,22 @@ export function EventModal({
 
     const start = parseISO(`${timeDate}T${value}`)
     const end = addMinutes(start, isEditing ? duration : 60)
-    setEndTime(format(end, 'HH:mm'))
-    setEndDayOffset(differenceInCalendarDays(end, start))
+    setEndTime(differenceInCalendarDays(end, start) > 0 ? '23:59' : format(end, 'HH:mm'))
+    setEndDayOffset(0)
   }
 
   const handleEndTimeChange = (value: string) => {
     setEndTime(value)
-    if (!value || !startTime) return
+    setEndDayOffset(0)
+    if (!value || !startTime || value <= startTime) return
 
     const start = parseISO(`${timeDate}T${startTime}`)
-    const offset = value < startTime ? 1 : 0
-    const end = addDays(parseISO(`${timeDate}T${value}`), offset)
-    setEndDayOffset(offset)
+    const end = parseISO(`${timeDate}T${value}`)
     setDuration(differenceInMinutes(end, start))
   }
 
   const handleSave = async () => {
-    if (!title.trim()) return
+    if (!canSave) return
 
     setIsLoading(true)
 
@@ -363,6 +364,11 @@ export function EventModal({
                     onChange={(e) => handleEndTimeChange(e.target.value)}
                     className="rounded-2xl border-2 bg-card font-bold"
                   />
+                  {invalidRange && (
+                    <p role="alert" className="text-sm text-destructive">
+                      {startTime === '23:59' ? 'Choose a start before 11:59 PM.' : 'End time must be later on the same day.'}
+                    </p>
+                  )}
                 </div>
               </div>
             )}
@@ -545,7 +551,7 @@ export function EventModal({
             <Button variant="outline" onClick={onClose} disabled={isLoading} className="rounded-full border-2 bg-card font-extrabold">
               Cancel
             </Button>
-            <Button onClick={handleSave} disabled={isLoading || !title.trim()} className="rounded-full bg-yolk font-extrabold text-primary-foreground shadow-yolk hover:brightness-105">
+            <Button onClick={handleSave} disabled={isLoading || !canSave} className="rounded-full bg-yolk font-extrabold text-primary-foreground shadow-yolk hover:brightness-105">
               {isLoading ? 'Saving...' : isEditing ? 'Save changes' : 'Create event'}
             </Button>
           </div>
