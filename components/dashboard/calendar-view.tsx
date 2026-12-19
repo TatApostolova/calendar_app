@@ -14,8 +14,8 @@ import {
   isSameMonth,
   isSameDay,
   isToday,
-  parseISO,
 } from 'date-fns'
+import { occursOnDay } from '@/lib/event-days'
 import { cn } from '@/lib/utils'
 import { ChickenMascot, EggIcon, FeedSpecks } from './chicken-visuals'
 
@@ -45,10 +45,7 @@ export function CalendarView({
   const days = eachDayOfInterval({ start: calendarStart, end: calendarEnd })
 
   const getEventsForDay = (day: Date) => {
-    return events.filter((event) => {
-      const eventDate = parseISO(event.start_time)
-      return isSameDay(eventDate, day)
-    })
+    return events.filter((event) => occursOnDay(event, day))
   }
 
   return (
