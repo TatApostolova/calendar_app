@@ -17,7 +17,7 @@ import { Switch } from '@/components/ui/switch'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Trash2, Check, X, MessageSquare } from 'lucide-react'
-import { format, parseISO, set } from 'date-fns'
+import { addDays, format, parseISO, set } from 'date-fns'
 import { cn } from '@/lib/utils'
 import { ActivityBadge, ChickenMascot, FeedSpecks } from './chicken-visuals'
 
@@ -86,6 +86,17 @@ export function EventModal({
     setActiveTab('details')
   }, [event, selectedDate, currentMember.id])
 
+  const endsNextDay = !allDay && !!endTime && endTime < startTime
+
+  const handleStartTimeChange = (value: string) => {
+    setStartTime(value)
+    if (isEditing || !value) return
+
+    const [hour, minutes] = value.split(':')
+    const nextHour = (Number(hour) + 1) % 24
+    setEndTime(`${String(nextHour).padStart(2, '0')}:${minutes}`)
+  }
+
   const handleSave = async () => {
     if (!title.trim()) return
 
@@ -99,7 +110,7 @@ export function EventModal({
       hours: allDay ? 0 : startHour,
       minutes: allDay ? 0 : startMinute,
     })
-    const endDateTime = set(baseDate, {
+    const endDateTime = set(endsNextDay ? addDays(baseDate, 1) : baseDate, {
       hours: allDay ? 23 : endHour,
       minutes: allDay ? 59 : endMinute,
     })
@@ -316,12 +327,14 @@ export function EventModal({
                     id="start-time"
                     type="time"
                     value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
+                    onChange={(e) => handleStartTimeChange(e.target.value)}
                     className="rounded-2xl border-2 bg-card font-bold"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="end-time" className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted-foreground">End time</Label>
+                  <Label htmlFor="end-time" className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted-foreground">
+                    End time{endsNextDay && ' (next day)'}
+                  </Label>
                   <Input
                     id="end-time"
                     type="time"
