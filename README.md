@@ -17,6 +17,12 @@ On mobile, the agenda sits below the month. Opening the football match shows the
   <img src="docs/screenshots/event.png" width="360" alt="Football match editor with the start and end times, Meadow Park location and attendees">
 </p>
 
+### A chicken for each activity
+
+The calendar picks an illustration from the event title, description and location. For Pip’s ballet recital, the chicken puts on a lilac tutu.
+
+<img src="docs/screenshots/ballet.png" width="600" alt="Ballet recital at Sunflower Theatre from 3 to 4:30 pm, with a dancing chicken in a lilac tutu and Alex and Pip attending">
+
 ## How it works
 
 - **One calendar, two views.** The [dashboard](components/dashboard/dashboard-content.tsx) filters events once and passes the same results to the monthly calendar and the selected day’s list.
