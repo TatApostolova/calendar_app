@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { DashboardContent } from '@/components/dashboard/dashboard-content'
-import { endOfMonth, endOfWeek, startOfMonth, startOfWeek } from 'date-fns'
+import { addDays, endOfMonth, endOfWeek, startOfMonth, startOfWeek } from 'date-fns'
 
 export default async function DashboardPage() {
   const supabase = await createClient()
@@ -46,8 +46,9 @@ export default async function DashboardPage() {
       creator:family_members!events_created_by_fkey (*)
     `)
     .eq('family_id', membership.family_id)
-    .gte('start_time', monthStart.toISOString())
-    .lte('start_time', monthEnd.toISOString())
+    // Include boundary days when the browser and server use different time zones.
+    .gt('end_time', addDays(monthStart, -1).toISOString())
+    .lte('start_time', addDays(monthEnd, 1).toISOString())
     .order('start_time')
 
   return (
