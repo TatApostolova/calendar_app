@@ -49,7 +49,7 @@ export function EventModal({
   const [startTime, setStartTime] = useState('09:00')
   const [endTime, setEndTime] = useState('10:00')
   const [duration, setDuration] = useState(60)
-  const [endDayOffset, setEndDayOffset] = useState(0)
+  const [endDayOffset, setEndDayOffset] = useState<number | null>(0)
   const [allDay, setAllDay] = useState(false)
   const [attendeeIds, setAttendeeIds] = useState<string[]>([])
   const [isLoading, setIsLoading] = useState(false)
@@ -92,30 +92,47 @@ export function EventModal({
       setLocalStatus('pending')
     }
     setActiveTab('details')
-  }, [event, selectedDate, currentMember.id])
+  }, [event, selectedDate, currentMember.id, isOpen])
 
   const timeDate = startDate || format(selectedDate, 'yyyy-MM-dd')
   const invalidRange = !allDay && endDayOffset === 0 && !!startTime && !!endTime && endTime <= startTime
-  const canSave = title.trim() && startDate && (allDay || (startTime && endTime && !invalidRange))
+  const overnight = endDayOffset !== 0
+  const day = parseISO(timeDate)
+  const endDate = endDayOffset === null ? '' : format(addDays(day, endDayOffset), 'yyyy-MM-dd')
+  const canSave = title.trim() && startDate && endDate && (!overnight || endDate > startDate)
+    && (allDay || (startTime && endTime && !invalidRange))
 
   const handleStartTimeChange = (value: string) => {
     setStartTime(value)
-    if (!value) return
+    if (!value || (!isEditing && overnight)) return
 
     const start = parseISO(`${timeDate}T${value}`)
     const end = addMinutes(start, isEditing ? duration : 60)
-    setEndTime(differenceInCalendarDays(end, start) > 0 ? '23:59' : format(end, 'HH:mm'))
-    setEndDayOffset(0)
+    const offset = differenceInCalendarDays(end, start)
+    const capped = !isEditing && offset > 0
+    setEndTime(capped ? '23:59' : format(end, 'HH:mm'))
+    setEndDayOffset(capped ? 0 : offset)
   }
 
-  const handleEndTimeChange = (value: string) => {
+  const changeEnd = (value: string, offset: number | null) => {
     setEndTime(value)
-    setEndDayOffset(0)
-    if (!value || !startTime || value <= startTime) return
+    setEndDayOffset(offset)
+    if (!value || !startTime || offset === null || offset < 0) return
 
     const start = parseISO(`${timeDate}T${startTime}`)
-    const end = parseISO(`${timeDate}T${value}`)
-    setDuration(differenceInMinutes(end, start))
+    const date = format(addDays(day, offset), 'yyyy-MM-dd')
+    const end = parseISO(`${date}T${value}`)
+    if (end > start) setDuration(differenceInMinutes(end, start))
+  }
+
+  const toggleOvernight = (checked: boolean) => {
+    if (!checked) {
+      changeEnd(endTime <= startTime ? '23:59' : endTime, 0)
+      return
+    }
+    const defaultEnd = addMinutes(parseISO(`${timeDate}T${startTime || '09:00'}`), 60)
+    const restoreHour = !isEditing && endTime === '23:59' && differenceInCalendarDays(defaultEnd, day) > 0
+    changeEnd(restoreHour ? format(defaultEnd, 'HH:mm') : endTime, 1)
   }
 
   const handleSave = async () => {
@@ -131,7 +148,7 @@ export function EventModal({
       hours: allDay ? 0 : startHour,
       minutes: allDay ? 0 : startMinute,
     })
-    const endDateTime = set(addDays(baseDate, allDay ? 0 : endDayOffset), {
+    const endDateTime = set(parseISO(endDate), {
       hours: allDay ? 23 : endHour,
       minutes: allDay ? 59 : endMinute,
     })
@@ -321,7 +338,7 @@ export function EventModal({
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="date" className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted-foreground">Date</Label>
+                  <Label htmlFor="date" className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted-foreground">Start date</Label>
                 <Input
                   id="date"
                   type="date"
@@ -354,24 +371,44 @@ export function EventModal({
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="end-time" className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted-foreground">
-                    End time{endDayOffset === 1 && ' (next day)'}
-                    {endDayOffset > 1 && ` (+${endDayOffset} days)`}
+                    End time{overnight && endDate && ` · ${format(parseISO(endDate), 'd MMM')}`}
                   </Label>
                   <Input
                     id="end-time"
                     type="time"
                     value={endTime}
-                    onChange={(e) => handleEndTimeChange(e.target.value)}
+                    onChange={(e) => changeEnd(e.target.value, endDayOffset)}
                     className="rounded-2xl border-2 bg-card font-bold"
                   />
                   {invalidRange && (
                     <p role="alert" className="text-sm text-destructive">
-                      {startTime === '23:59' ? 'Choose a start before 11:59 PM.' : 'End time must be later on the same day.'}
+                      Choose a later time or select “Ends on a later date”.
                     </p>
                   )}
                 </div>
               </div>
             )}
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Checkbox id="overnight" checked={overnight} onCheckedChange={(checked) => toggleOvernight(checked === true)} />
+              <Label htmlFor="overnight" className="font-bold">Ends on a later date</Label>
+              {overnight && (
+                <div className="flex flex-1 items-center gap-2">
+                  <Label htmlFor="end-date" className="whitespace-nowrap">End date</Label>
+                  <Input
+                    id="end-date"
+                    type="date"
+                    min={format(addDays(day, 1), 'yyyy-MM-dd')}
+                    value={endDate}
+                    onChange={(e) => {
+                      const value = e.target.value
+                      changeEnd(endTime, value > timeDate ? differenceInCalendarDays(parseISO(value), day) : null)
+                    }}
+                    className="rounded-2xl border-2 bg-card font-bold"
+                  />
+                </div>
+              )}
+            </div>
 
             <div className="space-y-2">
               <Label htmlFor="location" className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted-foreground">Location</Label>

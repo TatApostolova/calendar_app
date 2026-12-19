@@ -46,7 +46,7 @@ export function DashboardContent({ family, currentMember, familyMembers, initial
         creator:family_members!events_created_by_fkey (*)
       `)
       .eq('family_id', family.id)
-      .gte('start_time', monthStart.toISOString())
+      .gt('end_time', monthStart.toISOString())
       .lte('start_time', monthEnd.toISOString())
       .order('start_time')
 

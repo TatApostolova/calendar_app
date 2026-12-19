@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Plus, Clock, MapPin, CalendarDays } from 'lucide-react'
-import { format, parseISO, isSameDay, isToday, isTomorrow } from 'date-fns'
+import { format, isToday, isTomorrow } from 'date-fns'
+import { eventTimeLabel, occursOnDay } from '@/lib/event-days'
 import { cn } from '@/lib/utils'
 import { ActivityBadge, ChickIcon, EggIcon, FeedSpecks } from './chicken-visuals'
 
@@ -26,10 +27,7 @@ export function EventList({
   onEventClick,
   onCreateEvent,
 }: EventListProps) {
-  const dayEvents = events.filter((event) => {
-    const eventDate = parseISO(event.start_time)
-    return isSameDay(eventDate, selectedDate)
-  })
+  const dayEvents = events.filter((event) => occursOnDay(event, selectedDate))
 
   const getDateLabel = (date: Date) => {
     if (isToday(date)) return 'Today'
@@ -145,14 +143,7 @@ export function EventList({
                         <div className="mt-2 space-y-1">
                           <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
                             <Clock className="h-3 w-3" />
-                            {event.all_day ? (
-                              'All day'
-                            ) : (
-                              <>
-                                {format(parseISO(event.start_time), 'h:mm a')} -{' '}
-                                {format(parseISO(event.end_time), 'h:mm a')}
-                              </>
-                            )}
+                            {eventTimeLabel(event)}
                           </div>
                           {event.location && (
                             <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
